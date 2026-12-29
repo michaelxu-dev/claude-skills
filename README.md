@@ -2,6 +2,8 @@
 
 Skills for [Claude Code](https://claude.com/claude-code) that I use on my own apps.
 
+**macOS only**: they need Xcode and the Keychain.
+
 | Skill | What it does |
 | --- | --- |
 | [`apple-testflight`](skills/apple-testflight) | Runs your checks, raises the build number, archives, commits, uploads to TestFlight and keeps a record of every build sent |
@@ -41,6 +43,10 @@ git clone https://github.com/michaelxu-dev/claude-skills.git
 mkdir -p ~/.claude/skills
 cp -R claude-skills/skills/apple-testflight claude-skills/skills/apple-release ~/.claude/skills/
 ```
+
+On Windows, `/plugin marketplace add` can stop with `EPERM: operation not permitted, rename`
+when another program, such as an editor with the `.claude` folder open, holds the files.
+Close it and try again. (These two skills still need a Mac to run.)
 
 ## Set up
 
