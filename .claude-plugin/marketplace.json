@@ -1,0 +1,16 @@
+{
+  "name": "michaelxu-dev",
+  "owner": { "name": "michaelxu-dev" },
+  "metadata": { "description": "Skills for Claude Code, used on real apps" },
+  "plugins": [
+    {
+      "name": "apple",
+      "source": "./",
+      "strict": false,
+      "description": "From Xcode to App Store review: upload a build to TestFlight, then fill in App Store Connect. Never submits for you.",
+      "version": "0.1.0",
+      "category": "development",
+      "skills": ["./skills/apple-testflight", "./skills/apple-release"]
+    }
+  ]
+}
