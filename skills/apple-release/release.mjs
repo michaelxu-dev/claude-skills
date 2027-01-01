@@ -9,7 +9,8 @@
 // Run in the project. Version, build and bundle id come from the Xcode project. The words and
 // pictures come from <store|docs|.>/release/<version>.json, pictures relative to the project:
 //   { "whatsNew": { "en-US": "...", "zh-Hans": "..." },
-//     "screenshots": { "APP_IPAD_PRO_3GEN_129": { "en-US": ["store/a.png"] } } }   (optional)
+//     "screenshots": { "APP_IPAD_PRO_3GEN_129": { "en-US": ["store/a.png"] } },   (optional)
+//     "supportUrl": "https://example.com/support", "marketingUrl": "https://example.com" }   (optional, for every language)
 // Pictures not named there stay as Apple carries them over from the last version.
 // The key is in the Keychain (service appstoreconnect-api, account = key ID) and is never printed.
 // Its IDs are in ~/.config/claude-skills/app-store-connect.json, with one choice:
@@ -123,7 +124,7 @@ function lacking(d) {
 }
 function show(version, d) {
   console.log(`\n${version.attributes.versionString}: ${state(version)}, release ${version.attributes.releaseType}, build ${d.build?.attributes.version ?? 'none'}`);
-  for (const l of d.languages) console.log(`  ${l.locale}: ${l.sets.map(s => `${s.type} ${s.shots.length}`).join(', ') || 'no screenshots'}\n${(l.whatsNew ?? "(no What's New)").trim().replace(/^/gm, '    ')}`);
+  for (const l of d.languages) console.log(`  ${l.locale}: ${l.sets.map(s => `${s.type} ${s.shots.length}`).join(', ') || 'no screenshots'}\n    Support ${l.supportUrl ?? '(none)'}, Marketing ${l.marketingUrl ?? '(none)'}\n${(l.whatsNew ?? "(no What's New)").trim().replace(/^/gm, '    ')}`);
 }
 
 console.log(`${app.attributes.name} (${app.attributes.bundleId})`);
@@ -155,6 +156,8 @@ for (const [l, text] of Object.entries(plan.whatsNew)) {
   if (!locales.includes(l)) fail(`the app has no ${l} on the App Store (it has ${locales.join(', ')})`);
   if (text.length > 4000) fail(`What's New for ${l} is over 4000 characters`);
 }
+const addresses = Object.entries({ supportUrl: 'Support URL', marketingUrl: 'Marketing URL' }).filter(([k]) => plan[k] !== undefined);
+for (const [k] of addresses) if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(plan[k])) fail(`${k} must be an https address`);
 const pictures = Object.entries(plan.screenshots ?? {}).flatMap(([type, by]) => Object.entries(by).map(([locale, files]) => {
   if (!locales.includes(locale)) fail(`screenshots for ${locale}, which the app does not have`);
   if (!files.length || files.length > 10) fail(`${type} ${locale}: 1 to 10 screenshots, not ${files.length}`);
@@ -172,6 +175,7 @@ console.log(`\nPlan for ${wanted} (${number}), from ${file}:`);
 console.log(version ? `- ${wanted} is there already (${state(version)})` : `- make version ${wanted}`);
 console.log('- once Apple approves it: ' + { AFTER_APPROVAL: 'released automatically', MANUAL: 'you press Release', SCHEDULED: 'released on the date set' }[release]);
 for (const l of locales) console.log(`- What's New, ${l}:\n${plan.whatsNew[l].trim().replace(/^/gm, '    ')}`);
+for (const [k, name] of addresses) console.log(`- ${name}: ${plan[k]}${before.languages.every(l => l[k] === plan[k]) ? ' (there already)' : ''}`);
 for (const p of pictures) {
   const set = before.languages.find(l => l.locale === p.locale).sets.find(s => s.type === p.type);
   console.log(`- ${p.type} ${p.locale}: ` + (same(set, p.files) ? 'the same pictures are there' : `${p.files.length} pictures${set?.shots.length ? `, in place of the ${set.shots.length} there` : ''}`));
@@ -188,7 +192,8 @@ let now = await details(version);
 for (let i = 0; i < 10 && now.languages.length < locales.length; i++) { await pause(3); now = await details(version); }
 for (const l of locales) {
   const there = now.languages.find(x => x.locale === l) ?? fail(`${wanted} has no ${l} yet; run this again`);
-  if (there.whatsNew !== plan.whatsNew[l].trim()) await call('PATCH', `/v1/appStoreVersionLocalizations/${there.id}`, { type: 'appStoreVersionLocalizations', id: there.id, attributes: { whatsNew: plan.whatsNew[l].trim() } });
+  const attributes = { whatsNew: plan.whatsNew[l].trim(), ...Object.fromEntries(addresses.map(([k]) => [k, plan[k]])) };
+  if (Object.entries(attributes).some(([k, v]) => there[k] !== v)) await call('PATCH', `/v1/appStoreVersionLocalizations/${there.id}`, { type: 'appStoreVersionLocalizations', id: there.id, attributes });
 }
 if (now.build?.id !== build.id) await call('PATCH', `/v1/appStoreVersions/${version.id}`, { type: 'appStoreVersions', id: version.id, relationships: { build: ref('builds', build.id) } });
 for (const p of pictures) {
@@ -220,6 +225,7 @@ show(version, now);
 const missing = lacking(now);
 if ((await get(`/v1/appStoreVersions/${version.id}`)).data.attributes.releaseType !== release) missing.push('release is not ' + release);
 for (const l of locales) if (now.languages.find(x => x.locale === l).whatsNew?.trim() !== plan.whatsNew[l].trim()) missing.push(`${l}: What's New is not as written`);
+for (const [k, name] of addresses) for (const l of now.languages) if (l[k] !== plan[k]) missing.push(`${l.locale}: ${name} is not as written`);
 if (now.build?.id !== build.id) missing.push(`build ${number} was not taken`);
 for (const p of wrong()) missing.push(`${p.type} ${p.locale}: not the pictures sent, or not in order`);
 if (missing.length) fail('not ready: ' + missing.join('; '));

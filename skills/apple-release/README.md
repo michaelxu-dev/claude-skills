@@ -81,6 +81,8 @@ The words and pictures for a version live in your repo, in `store/release/<versi
 - `whatsNew` needs every language the app has on the App Store, up to 4,000 characters each.
 - `screenshots` is optional. Each set takes 1 to 10 pictures, in the order you list them,
   and replaces that set in the new version. Sets you don't name are carried over by Apple.
+- `supportUrl` and `marketingUrl` are optional: `https` addresses, set for every language.
+  Without them, the last version's are carried over.
 - Picture paths start from the root of the repo.
 - `APP_IPAD_PRO_3GEN_129` is Apple's name for the 13-inch iPad size.
 
